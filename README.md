@@ -88,3 +88,8 @@ GitLab CI → GitLab Container Registry → GitOps commit
 | Prometheus / advanced observability | Not implemented |
 
 Completed tests and their limits are recorded in [docs/evidence/2026-11-17-gitops-validation.md](docs/evidence/2026-11-17-gitops-validation.md).
+
+## Infrastructure bootstrap
+
+- [Gateway bootstrap runbook](docs/runbooks/gateway-bootstrap.md) — pinned NGF/Gateway API configuration and explicit SSA workflow.
+- [Gateway reconciliation and idempotency evidence](docs/evidence/2026-11-28-gateway-bootstrap-validation.md).

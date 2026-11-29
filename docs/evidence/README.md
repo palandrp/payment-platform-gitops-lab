@@ -10,4 +10,6 @@ Publish an experiment only when it has been performed, with:
 
 Never publish raw `kubectl get -o yaml` dumps containing credentials, kubeconfig files, IP inventories, unredacted logs, etcd snapshots, private architecture handoffs, or interview preparation notes. Put raw evidence in a local directory excluded by `.gitignore` such as `evidence/private/`.
 
-**Validated lab exercises:** [2026-11-17 — GitOps delivery, Gateway API and self-healing](2026-11-17-gitops-validation.md).
+**Validated lab exercises:** 
+- [2026-11-17 — GitOps delivery, Gateway API and self-healing](2026-11-17-gitops-validation.md).
+- [2026-11-28 — Gateway bootstrap, Helm reconciliation and SSA idempotency](2026-11-28-gateway-bootstrap-validation.md).

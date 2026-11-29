@@ -14,7 +14,7 @@
 | External entry point | Single HAProxy VM |
 | API traffic | HAProxy TCP 6443 → both control-plane API servers |
 | Application HTTP | HAProxy TCP 80 → NodePort 30080 on all four nodes, round-robin |
-| Gateway | NGINX Gateway Fabric; `default/web` and `payment-demo/mock-payment-api` HTTPRoutes |
+| Gateway | NGINX Gateway Fabric; `payment-demo/mock-payment-api` HTTPRoute |
 | Gateway Service | `NodePort`, `externalTrafficPolicy: Cluster` |
 | Metrics | Metrics Server not installed as of observation |
 | Persistent storage | No StorageClass/PV/PVC observed |
@@ -33,7 +33,7 @@ Network addresses, host inventory, certificates, raw configuration and machine l
 
 - GitLab CI ran unit tests and Helm validation, then built and pushed images using rootless BuildKit. A promotion job committed the full source SHA image tag to Helm values.
 - Argo CD reconciled `Deployment`, `Service` and `HTTPRoute` in `payment-demo`; auto-sync and self-healing were verified.
-- The existing Gateway accepts the `payment-demo` route for `payment.lab.internal`; both the payment endpoint and pre-existing `web` route returned HTTP 200. The Gateway listener change was performed outside this Application.
+- The existing Gateway accepts the `payment-demo` route for `payment.lab.internal`; the payment endpoint returned HTTP 200. The Gateway listener change was performed outside this Application.
 - After VM suspend/resume, Weave Net lost some cross-node Pod connectivity; `node01` remains cordoned. Full cluster recovery and HAProxy backend failover were **not** validated.
 
 See [validation evidence](evidence/2026-11-17-gitops-validation.md).
@@ -41,3 +41,7 @@ See [validation evidence](evidence/2026-11-17-gitops-validation.md).
 ## Evidence policy
 
 Publish only sanitized, reproducible outcomes. Planned behavior is **not evidence**. Raw host inventories and credentials remain outside Git.
+
+## Gateway bootstrap follow-up (2026-11-28)
+
+NGF Helm release values were reconciled to the live `Cluster` policy; the shared Gateway was adopted using SSA without changing its spec or generation. See the [bootstrap runbook](runbooks/gateway-bootstrap.md) and [validation evidence](evidence/2026-11-28-gateway-bootstrap-validation.md).

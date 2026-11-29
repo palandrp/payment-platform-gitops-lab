@@ -24,7 +24,6 @@ With Argo CD `automated.enabled=true`, `selfHeal=true`, `prune=false`, the opera
 
 - `payment-demo/mock-payment-api` HTTPRoute attached to `default/nginx-gateway`: `Accepted=True`, `ResolvedRefs=True`.
 - Request using Host `payment.lab.internal` through NGINX Gateway NodePort returned HTTP 200 from `/api/v1/info`.
-- Pre-existing `default/web` route still returned HTTP 200.
 - The Gateway listener's cross-namespace `allowedRoutes` configuration was patched manually; it is **not** managed by the payment Application.
 
 ## Operational limitations

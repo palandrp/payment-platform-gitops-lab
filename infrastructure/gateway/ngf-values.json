@@ -1,0 +1,14 @@
+{
+  "nginx": {
+    "service": {
+      "externalTrafficPolicy": "Cluster",
+      "nodePorts": [
+        {
+          "listenerPort": 80,
+          "port": 30080
+        }
+      ],
+      "type": "NodePort"
+    }
+  }
+}
