@@ -1,7 +1,7 @@
 replicaCount: 2
 image:
   repository: registry.gitlab.com/pavel_petrikovskiy/payment-platform-gitops-lab
-  tag: dcf2bb74cfb2395feabdf99f772a4fba97707db9
+  tag: 756ad44d0717c8688ab21c0bd57af67ebcd11ef5
   pullPolicy: IfNotPresent
 # Example: [{name: gitlab-registry}] if your image registry requires authentication.
 imagePullSecrets: []
