@@ -45,3 +45,7 @@ Publish only sanitized, reproducible outcomes. Planned behavior is **not evidenc
 ## Gateway bootstrap follow-up (2026-11-28)
 
 NGF Helm release values were reconciled to the live `Cluster` policy; the shared Gateway was adopted using SSA without changing its spec or generation. See the [bootstrap runbook](runbooks/gateway-bootstrap.md) and [validation evidence](evidence/2026-11-28-gateway-bootstrap-validation.md).
+
+## Argo CD security follow-up (2026-11-29)
+
+Three layers of authorization were exercised: authenticated Argo CD user RBAC, AppProject source/destination constraints, and Kubernetes ServiceAccount RBAC. The controller and server are scoped to the payment namespace for workload access, retaining their management permissions within `argocd`. The controller retains application mutation rights; the server has application-resource read access. Component recovery and self-healing after privilege reduction were verified. See [runbook](runbooks/argocd-hardening.md) and [evidence](evidence/2026-11-29-argocd-hardening-recovery.md).

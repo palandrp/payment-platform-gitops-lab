@@ -1,0 +1,7 @@
+{
+  "data": {
+    "policy.default": "role:authenticated",
+    "policy.matchMode": "glob",
+    "policy.csv": "p, role:payment-observer, applications, get, payment-demo/mock-payment-api, allow\np, role:payment-observer, projects, get, payment-demo, allow\ng, payment-observer, role:payment-observer\n"
+  }
+}

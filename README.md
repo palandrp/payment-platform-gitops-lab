@@ -93,3 +93,8 @@ Completed tests and their limits are recorded in [docs/evidence/2026-11-17-gitop
 
 - [Gateway bootstrap runbook](docs/runbooks/gateway-bootstrap.md) — pinned NGF/Gateway API configuration and explicit SSA workflow.
 - [Gateway reconciliation and idempotency evidence](docs/evidence/2026-11-28-gateway-bootstrap-validation.md).
+
+## Argo CD security and recovery
+
+- [Hardening and recovery runbook](docs/runbooks/argocd-hardening.md) — scoped cluster registration, namespace RBAC and operator-managed policies.
+- [Validation evidence](docs/evidence/2026-11-29-argocd-hardening-recovery.md) — authenticated authorization, restricted self-healing and controlled Repo Server recovery.

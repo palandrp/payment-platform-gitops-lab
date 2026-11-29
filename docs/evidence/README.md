@@ -13,3 +13,4 @@ Never publish raw `kubectl get -o yaml` dumps containing credentials, kubeconfig
 **Validated lab exercises:** 
 - [2026-11-17 — GitOps delivery, Gateway API and self-healing](2026-11-17-gitops-validation.md).
 - [2026-11-28 — Gateway bootstrap, Helm reconciliation and SSA idempotency](2026-11-28-gateway-bootstrap-validation.md).
+- [2026-11-29 — Argo CD hardening, authorization and controlled recovery](2026-11-29-argocd-hardening-recovery.md).

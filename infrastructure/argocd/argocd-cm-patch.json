@@ -1,0 +1,9 @@
+{
+  "data": {
+    "admin.enabled": "true",
+    "users.anonymous.enabled": "false",
+    "exec.enabled": "false",
+    "accounts.payment-observer": "login",
+    "resource.respectRBAC": "strict"
+  }
+}
