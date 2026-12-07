@@ -1,100 +1,67 @@
 # Kubernetes Hard-Way → GitOps Platform
 
-A hands-on Kubernetes operations and GitOps lab built on a **manually installed, non-kubeadm** Kubernetes cluster. The goal is to document real engineering decisions and validate deployment, reconciliation, and failure-recovery behavior with reproducible experiments.
+GitLab CI builds a Python mock payment API and promotes its image tag in Git. Argo CD reconciles the Helm chart on a self-managed, multi-node Kubernetes cluster. NGINX Gateway Fabric routes application traffic through Gateway API.
 
-> **Validated 2026-11-17:** GitLab CI, image promotion, Argo CD automatic synchronization and self-healing, plus Gateway API routing, passed the documented lab checks. See [validation evidence](docs/evidence/2026-11-17-gitops-validation.md). A Weave Net incident remains partially unresolved; production HA is **not** claimed.
-
-## Why this project?
-
-- Practice Kubernetes operations on a real multi-node, self-managed cluster rather than a disposable local distribution.
-- Implement pull-based GitOps with GitLab CI, container registry, Helm, and Argo CD.
-- Record architecture trade-offs, controlled failure tests, diagnostics, and evidence for technical review.
-
-## Lab architecture (sanitized)
+## Architecture
 
 ```text
-                operator / clients
-                       |
-                external HAProxy
-                  /          \
-         API :6443         HTTP :80
-             |                 |
-        2 API servers    NodePort :30080 on 4 nodes
-             |                 |
-       etcd (2 voters)   NGINX Gateway Fabric
-                               |
-                          HTTPRoute(s)
-                               |
-                         mock-payment-api
+GitLab CI ──► Container Registry
+    │                 │
+    ▼                 │ image pull
+GitLab main           │
+    │                 │
+    ▼                 ▼
+Argo CD ──► Kubernetes Deployment
+
+Clients ──► HAProxy :80 ──► NodePort :30080
+                              │
+                       NGINX Gateway Fabric
+                              │
+                          HTTPRoute
+                              │
+                       mock-payment-api
 ```
 
-Four Kubernetes nodes are eligible for workloads by design, including the two control-plane nodes; `node01` is temporarily cordoned following a CNI incident. The single HAProxy instance and two-member etcd cluster are known **lab trade-offs**, not claims of production-grade high availability. Details: [sanitized architecture](docs/architecture.md).
+Kubernetes v1.36.2, two control-plane nodes, two workers, two etcd voters and one external HAProxy instance. The cluster follows [Kubernetes the Hard Way](https://github.com/mmumshad/kubernetes-the-hard-way), with workloads permitted on the control-plane nodes. See [architecture](docs/architecture.md) for component ownership and failure domains.
 
-The cluster was set up following the manual at https://github.com/mmumshad/kubernetes-the-hard-way. Prior to this project, the following modifications were made: the taints on the control-plane nodes were removed to allow workloads to be scheduled on them as well, and a gateway was added.
+## Repository
 
-## Repository contents
-
-| Path | Purpose |
+| Path | Contents |
 | --- | --- |
-| `app/` | Deliberately non-financial mock HTTP API |
-| `tests/` | Python unit tests |
-| `Dockerfile` | Non-root container image |
-| `charts/mock-payment-api/` | Helm chart: Deployment, Service, HTTPRoute and optional HPA |
-| `docs/architecture.md` | Sanitized observed architecture and limitations |
-| `docs/decisions/` | Architectural decision records |
-| `docs/evidence/` | Public, redacted evidence conventions |
+| `app/`, `tests/`, `Dockerfile` | Mock HTTP API, unit tests, non-root image |
+| `.gitlab-ci.yml` | Validation, rootless BuildKit build, image promotion |
+| `charts/mock-payment-api/` | Deployment, Service, HTTPRoute, optional HPA |
+| `gitops/` | Argo CD Application and AppProject |
+| `infrastructure/gateway/` | NGF values and Gateway bootstrap |
+| `infrastructure/argocd/` | Namespace RBAC, cluster registration and security checks |
+| `docs/` | Architecture, ADRs, runbooks and experiment results |
 
-**Implemented and validated:** GitLab CI/CD, GitOps promotion, scoped Argo CD Application/AppProject, HTTPRoute, and self-healing. **Not yet validated:** runtime autoscaling, full CNI recovery, and production-grade HA.
+## Local validation
 
-## Local test
-
-Requires Python 3.12+; no third-party Python packages are needed.
+Requires Python 3.12+ and Helm. The API has no third-party Python dependencies.
 
 ```bash
 python3 -m unittest discover -s tests -v
-```
-
-Validate the chart **without changing the cluster**:
-
-```bash
 helm lint charts/mock-payment-api --strict
 helm template mock-payment-api charts/mock-payment-api --namespace payment-demo
+helm template mock-payment-api charts/mock-payment-api --namespace payment-demo --set autoscaling.enabled=true
 ```
 
-> CI updates `image.repository` and `image.tag` in Helm values to the published registry image and full source commit SHA. The GitLab registry image must be pullable by the cluster.
+## Delivery
 
-## Delivery workflow (validated)
+GitLab is the deployment source; GitHub is its push mirror. CI publishes the image under the full source commit SHA and updates `image.repository` and `image.tag` in Helm values. Argo CD tracks `main`, with automated sync and self-healing enabled and pruning disabled. CI has no Kubernetes credentials.
 
-```text
-GitLab CI → GitLab Container Registry → GitOps commit
-                                           ↓
-                                       Argo CD
-                                           ↓
-                                  Helm → Kubernetes
-```
+## Operations
 
-**GitLab** is the canonical repository for CI and desired state. **GitHub** receives a public push mirror of the same reviewed Git history. No raw credentials, cluster kubeconfigs, snapshots, or private lab outputs belong in either repository.
+- [Gateway bootstrap](docs/runbooks/gateway-bootstrap.md)
+- [Argo CD hardening and recovery](docs/runbooks/argocd-hardening.md)
 
-## Progress and evidence
+## Validation results
 
-| Milestone | Status |
+| Experiment | Result |
 | --- | --- |
-| Existing hard-way cluster and external routing inventoried | Observed |
-| Python mock API tests | Passed locally (3/3) |
-| Helm chart lint/render | Passed (including optional HPA template rendering; runtime HPA untested) |
-| GitLab CI image build and promotion | Passed: tests, rootless BuildKit, GitLab Registry, GitOps values commit |
-| Argo CD scoped deployment | Passed: Deployment, Service, HTTPRoute; Synced / Healthy |
-| Automated delivery and drift recovery | Passed: source commit → automated rollout; replica drift 1 → 2 self-healed |
-| Prometheus / advanced observability | Not implemented |
+| [CI/CD and routing](docs/evidence/2026-11-17-gitops-validation.md) | Pipeline, image promotion, automatic sync and HTTP routing passed |
+| [Gateway reconciliation](docs/evidence/2026-11-28-gateway-bootstrap-validation.md) | Helm revision 2; SSA reapplication preserved spec and generation |
+| [Argo CD authorization and recovery](docs/evidence/2026-11-29-argocd-hardening-recovery.md) | Namespace-scoped RBAC; self-heal 26 s; Repo Server recovery 54 s |
 
-Completed tests and their limits are recorded in [docs/evidence/2026-11-17-gitops-validation.md](docs/evidence/2026-11-17-gitops-validation.md).
-
-## Infrastructure bootstrap
-
-- [Gateway bootstrap runbook](docs/runbooks/gateway-bootstrap.md) — pinned NGF/Gateway API configuration and explicit SSA workflow.
-- [Gateway reconciliation and idempotency evidence](docs/evidence/2026-11-28-gateway-bootstrap-validation.md).
-
-## Argo CD security and recovery
-
-- [Hardening and recovery runbook](docs/runbooks/argocd-hardening.md) — scoped cluster registration, namespace RBAC and operator-managed policies.
-- [Validation evidence](docs/evidence/2026-11-29-argocd-hardening-recovery.md) — authenticated authorization, restricted self-healing and controlled Repo Server recovery.
+Runtime HPA scaling and full CNI recovery remain untested. Metrics Server v0.9.0 is running; node and application CPU/memory metrics are available.

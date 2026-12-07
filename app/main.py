@@ -1,4 +1,4 @@
-"""Mock API for infrastructure testing only. No real payments or data storage."""
+"""Stateless mock payment API for infrastructure tests."""
 import json
 import logging
 import os
@@ -45,7 +45,6 @@ class Handler(BaseHTTPRequestHandler):
         return self._json(404, {'error': 'not found'})
 
     def do_POST(self):
-        # Intentionally no payment or customer endpoints: infrastructure demo only.
         return self._json(405, {'error': 'no payments are accepted by this mock service'})
 
 
@@ -64,5 +63,3 @@ def serve(port=8080):
 
 if __name__ == '__main__':
     serve(int(os.environ.get('PORT', '8080')))
-
-# GitOps E2E validation: 2026-11-17T17:27:34Z
