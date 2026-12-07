@@ -33,7 +33,7 @@ The payment route uses `payment.lab.internal` and the `http` listener of `defaul
 Argo CD v3.5.6 uses a namespace-scoped in-cluster registration (`payment-demo`, `clusterResources: false`) with ServiceAccount authentication and strict RBAC-aware resource discovery.
 
 - The `payment-demo` AppProject restricts source repository, destination and resource kinds. The default AppProject has no allowed sources or destinations.
-- The Application Controller manages Deployments, Services and HTTPRoutes in `payment-demo`; Pod and ReplicaSet access is read-only. The Server has read-only workload access, including Pod logs.
+- The Application Controller can manage Deployments, Services, HTTPRoutes and HPAs in `payment-demo`; Pod and ReplicaSet access is read-only. The Server has read-only workload access, including HPA and Pod logs.
 - Both ServiceAccounts retain namespace-local management rights in `argocd`. Their broad ClusterRoleBindings have been removed.
 - The `payment-observer` role permits reading the payment Application and AppProject. Anonymous access and UI exec are disabled; local admin login remains enabled.
 
