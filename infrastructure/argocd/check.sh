@@ -2,7 +2,7 @@
 # Verify scoped Argo CD configuration as a cluster administrator.
 set -euo pipefail
 DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-CTX=${1:?Usage: check.sh EXPECTED_CONTEXT}
+CTX=${1:-kubethw}
 [[ $(kubectl config current-context) == "$CTX" ]]
 k() { kubectl --context "$CTX" "$@"; }
 
@@ -53,7 +53,15 @@ application-controller yes argocd list applications.argoproj.io
 application-controller yes - create selfsubjectaccessreviews.authorization.k8s.io
 application-controller no payment-demo get secrets
 application-controller no payment-demo list secrets
-application-controller no payment-demo create horizontalpodautoscalers.autoscaling
+application-controller yes payment-demo get horizontalpodautoscalers.autoscaling
+application-controller yes payment-demo list horizontalpodautoscalers.autoscaling
+application-controller yes payment-demo watch horizontalpodautoscalers.autoscaling
+application-controller yes payment-demo create horizontalpodautoscalers.autoscaling
+application-controller yes payment-demo update horizontalpodautoscalers.autoscaling
+application-controller yes payment-demo patch horizontalpodautoscalers.autoscaling
+application-controller yes payment-demo delete horizontalpodautoscalers.autoscaling
+application-controller no default create horizontalpodautoscalers.autoscaling
+application-controller no kube-system create horizontalpodautoscalers.autoscaling
 application-controller no default create deployments.apps
 application-controller no kube-system create deployments.apps
 application-controller no kube-system get secrets
@@ -62,6 +70,14 @@ application-controller no - create clusterroles.rbac.authorization.k8s.io
 application-controller no - create clusterrolebindings.rbac.authorization.k8s.io
 application-controller no - create customresourcedefinitions.apiextensions.k8s.io
 server yes payment-demo get deployments.apps
+server yes payment-demo get horizontalpodautoscalers.autoscaling
+server yes payment-demo list horizontalpodautoscalers.autoscaling
+server yes payment-demo watch horizontalpodautoscalers.autoscaling
+server no payment-demo create horizontalpodautoscalers.autoscaling
+server no payment-demo update horizontalpodautoscalers.autoscaling
+server no payment-demo patch horizontalpodautoscalers.autoscaling
+server no payment-demo delete horizontalpodautoscalers.autoscaling
+server no kube-system get horizontalpodautoscalers.autoscaling
 server yes payment-demo get pods/log
 server yes payment-demo list pods
 server yes argocd get applications.argoproj.io
@@ -76,6 +92,21 @@ CHECKS
 k -n argocd get application mock-payment-api -o json | jq -e '
   .spec.project == "payment-demo" and .status.sync.status == "Synced" and
   .status.health.status == "Healthy" and ((.status.conditions // []) | length == 0)' >/dev/null
-k -n payment-demo get deployment mock-payment-api -o json | jq -e '
-  .spec.replicas == 2 and .status.readyReplicas == 2' >/dev/null
+k -n argocd get appproject payment-demo -o json | jq -e '
+  .spec.clusterResourceWhitelist == [] and
+  any(.spec.namespaceResourceWhitelist[]; .group == "autoscaling" and .kind == "HorizontalPodAutoscaler")' >/dev/null
+echo 'HPA project permission: PASS'
+# Run this check at steady state, not during a scaling transition.
+HPA=$(k -n payment-demo get hpa mock-payment-api --ignore-not-found -o json)
+if [[ -n "$HPA" ]]; then
+  MIN=$(jq -er '.spec.minReplicas' <<< "$HPA")
+  MAX=$(jq -er '.spec.maxReplicas' <<< "$HPA")
+else
+  MIN=2
+  MAX=2
+fi
+k -n payment-demo get deployment mock-payment-api -o json | jq -e \
+  --argjson min "$MIN" --argjson max "$MAX" '
+  .spec.replicas >= $min and .spec.replicas <= $max and
+  .status.readyReplicas == .spec.replicas' >/dev/null
 echo 'Scoped Argo CD configuration: PASS'

@@ -10,7 +10,7 @@ From the repository root, with an administrator kubeconfig and `jq`:
 bash infrastructure/argocd/check.sh kubethw
 ```
 
-The check verifies configuration and effective permissions at steady state with HPA disabled and two ready replicas. It does not trigger reconciliation or test user login.
+The check verifies configuration and effective permissions at steady state: two ready replicas without HPA, or ready replicas within the configured HPA range. It does not trigger reconciliation or test user login.
 
 ## Reapply on an equivalent installation
 
@@ -58,4 +58,4 @@ In a maintenance window without concurrent CI/CD or other applications, verify t
 
 ## Boundaries
 
-The Controller and Server retain management permissions in `argocd`. Workload access is namespace-scoped; HPA is not authorized by the current policy. The tests exclude other Argo CD components, workload admission, network isolation and full platform disaster recovery.
+The Controller and Server retain management permissions in `argocd`. Workload access is namespace-scoped. The controller can manage HPA in `payment-demo`; the server can read HPA. The AppProject permits this resource kind. The tests exclude other Argo CD components, workload admission, network isolation and full platform disaster recovery.
