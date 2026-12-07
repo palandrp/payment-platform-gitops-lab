@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Read-only verification of the B6.3 baseline. Run as a cluster administrator.
+# Verify scoped Argo CD configuration as a cluster administrator.
 set -euo pipefail
 DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 CTX=${1:?Usage: check.sh EXPECTED_CONTEXT}
@@ -78,4 +78,4 @@ k -n argocd get application mock-payment-api -o json | jq -e '
   .status.health.status == "Healthy" and ((.status.conditions // []) | length == 0)' >/dev/null
 k -n payment-demo get deployment mock-payment-api -o json | jq -e '
   .spec.replicas == 2 and .status.readyReplicas == 2' >/dev/null
-echo 'B6.3 baseline: PASS'
+echo 'Scoped Argo CD configuration: PASS'

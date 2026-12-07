@@ -1,51 +1,52 @@
-# Lab architecture — public summary
+# Architecture
 
-**Observations:** initial cluster audit 2026-10-29; GitOps/Gateway validation 2026-11-17.
+## Cluster
 
-## Existing, observed components
-
-| Area | Configuration |
+| Component | Configuration |
 | --- | --- |
-| Kubernetes | v1.36.2; manually installed (non-kubeadm) |
-| Nodes | Four Linux VMs: two control-plane/worker plus two worker; `node01` temporarily cordoned after CNI incident |
-| Host OS/runtime | Ubuntu 22.04.5, containerd 2.2.1 |
-| Cluster networking | Weave Net and kube-proxy; CoreDNS with two replicas |
-| etcd | Two voters, intentionally retained for lab use |
-| External entry point | Single HAProxy VM |
-| API traffic | HAProxy TCP 6443 → both control-plane API servers |
-| Application HTTP | HAProxy TCP 80 → NodePort 30080 on all four nodes, round-robin |
-| Gateway | NGINX Gateway Fabric; `payment-demo/mock-payment-api` HTTPRoute |
-| Gateway Service | `NodePort`, `externalTrafficPolicy: Cluster` |
-| Metrics | Metrics Server not installed as of observation |
-| Persistent storage | No StorageClass/PV/PVC observed |
+| Kubernetes | v1.36.2, manually installed |
+| Nodes | Two control-plane/worker VMs and two worker VMs |
+| OS / runtime | Ubuntu 22.04.5 / containerd 2.2.1 |
+| Networking | Weave Net, kube-proxy, two CoreDNS replicas |
+| etcd | Two voting members |
+| API entry point | HAProxy TCP 6443 → both API servers |
+| HTTP entry point | HAProxy TCP 80 → NodePort 30080, round-robin (observed configuration) |
+| Gateway | NGF 2.6.7, Gateway API v1.5.1 standard |
+| Gateway Service | NodePort, `externalTrafficPolicy: Cluster` |
+| Metrics | Metrics Server v0.9.0; `metrics.k8s.io/v1beta1` available |
+| Storage | No StorageClass, PV or PVC in the initial inventory |
 
-Network addresses, host inventory, certificates, raw configuration and machine logs are intentionally excluded.
+## Delivery and ownership
 
-## Known limitations / accepted trade-offs
+GitLab CI validates Python and Helm, publishes a commit-SHA-tagged image using rootless BuildKit, and promotes the image reference in Git. Promotion is serialized and rejects stale source commits. Argo CD pulls the desired state from GitLab; GitHub mirrors the repository. See [ADR-0001](decisions/0001-canonical-gitops-repository.md).
 
-1. **Two-member etcd quorum:** a single voting member failure removes majority. Not production HA.
-2. **Single HAProxy:** shared entry-point SPOF for API and HTTP traffic.
-3. **Ingress health checks:** TCP backend checks demonstrate port reachability, not end-to-end HTTP health.
-4. **Small VMs:** resources can be increased on the hypervisor; monitoring capacity will be assessed before installation.
-5. **Metrics API unavailable:** HPA exercises are deferred until metrics are installed and verified.
+| Owner | Resources |
+| --- | --- |
+| Platform operator | Gateway API CRDs, NGF Helm release, shared Gateway, Argo CD configuration and RBAC, Metrics Server |
+| NGF | Gateway data-plane Deployment and Service |
+| Argo CD | Payment Deployment, Service and HTTPRoute |
 
-## Validated implementation (2026-11-17)
+The payment route uses `payment.lab.internal` and the `http` listener of `default/nginx-gateway`. Helm manages GatewayClass and NginxProxy; the operator applies the Gateway with SSA (`platform-bootstrap`). The application does not own the Gateway.
 
-- GitLab CI ran unit tests and Helm validation, then built and pushed images using rootless BuildKit. A promotion job committed the full source SHA image tag to Helm values.
-- Argo CD reconciled `Deployment`, `Service` and `HTTPRoute` in `payment-demo`; auto-sync and self-healing were verified.
-- The existing Gateway accepts the `payment-demo` route for `payment.lab.internal`; the payment endpoint returned HTTP 200. The Gateway listener change was performed outside this Application.
-- After VM suspend/resume, Weave Net lost some cross-node Pod connectivity; `node01` remains cordoned. Full cluster recovery and HAProxy backend failover were **not** validated.
+## Authorization
 
-See [validation evidence](evidence/2026-11-17-gitops-validation.md).
+Argo CD v3.5.6 uses a namespace-scoped in-cluster registration (`payment-demo`, `clusterResources: false`) with ServiceAccount authentication and strict RBAC-aware resource discovery.
 
-## Evidence policy
+- The `payment-demo` AppProject restricts source repository, destination and resource kinds. The default AppProject has no allowed sources or destinations.
+- The Application Controller manages Deployments, Services and HTTPRoutes in `payment-demo`; Pod and ReplicaSet access is read-only. The Server has read-only workload access, including Pod logs.
+- Both ServiceAccounts retain namespace-local management rights in `argocd`. Their broad ClusterRoleBindings have been removed.
+- The `payment-observer` role permits reading the payment Application and AppProject. Anonymous access and UI exec are disabled; local admin login remains enabled.
 
-Publish only sanitized, reproducible outcomes. Planned behavior is **not evidence**. Raw host inventories and credentials remain outside Git.
+## Application
 
-## Gateway bootstrap follow-up (2026-11-28)
+The Python HTTP service runs two replicas with CPU request/limit 25m/150m and memory request/limit 32Mi/128Mi per container. Readiness and liveness probes use HTTP; containers run as UID 10001 with a read-only root filesystem and no mounted ServiceAccount token. Argo CD self-healing is enabled and pruning is disabled. The optional CPU HPA is disabled.
 
-NGF Helm release values were reconciled to the live `Cluster` policy; the shared Gateway was adopted using SSA without changing its spec or generation. See the [bootstrap runbook](runbooks/gateway-bootstrap.md) and [validation evidence](evidence/2026-11-28-gateway-bootstrap-validation.md).
+## Failure domains and test coverage
 
-## Argo CD security follow-up (2026-11-29)
+- Two etcd voters require both members for quorum. HAProxy is a single point of failure for API and HTTP traffic.
+- HAProxy TCP checks verify transport reachability, not application responses. Backend failover is untested.
+- A prior Weave Net incident affected cross-node Pod connectivity. Full recovery has not been demonstrated.
+- The Argo CD tests cover the Controller and Server ServiceAccounts, not all components or workload/network isolation.
+- Runtime HPA scaling, clean-cluster reconstruction and full disaster recovery remain untested.
 
-Three layers of authorization were exercised: authenticated Argo CD user RBAC, AppProject source/destination constraints, and Kubernetes ServiceAccount RBAC. The controller and server are scoped to the payment namespace for workload access, retaining their management permissions within `argocd`. The controller retains application mutation rights; the server has application-resource read access. Component recovery and self-healing after privilege reduction were verified. See [runbook](runbooks/argocd-hardening.md) and [evidence](evidence/2026-11-29-argocd-hardening-recovery.md).
+[Experiment results](evidence/README.md) and [operational runbooks](runbooks/gateway-bootstrap.md) record the validation procedures and measurements.

@@ -1,8 +1,8 @@
 # Gateway bootstrap validation — 2026-11-28
 
-## Question and baseline
+## Baseline
 
-Can the shared Gateway configuration be captured reproducibly and its management aligned without changing the working Gateway specification? NGF 2.6.7, Gateway API v1.5.1 standard. The application route `payment-demo/mock-payment-api` was attached to the HTTP listener of `default/nginx-gateway` on port 80. The data-plane Service used NodePort 30080 and `externalTrafficPolicy: Cluster`.
+NGF 2.6.7, Gateway API v1.5.1 standard. The application route `payment-demo/mock-payment-api` was attached to the HTTP listener of `default/nginx-gateway` on port 80. The data-plane Service used NodePort 30080 and `externalTrafficPolicy: Cluster`.
 
 ## Helm reconciliation
 
@@ -12,10 +12,10 @@ The stored effective Helm policy was `Local`; both live NginxProxy and Service u
 
 - Helm render output was separated from diagnostics using `--output-dir` without `--show-only`.
 - Server-side dry-run for the Gateway preserved spec and generation. Actual SSA and repeated SSA with `platform-bootstrap` also preserved both fields.
-- The manager was present with operation `Apply` for the Gateway. Exclusive ownership was not claimed.
+- `managedFields` contained `platform-bootstrap` with operation `Apply`; other managers may co-own fields.
 - The mock payment API returned HTTP 200 before adoption, after adoption and after reapplication. Gateway remained Programmed=True.
 
-Observed results (operator-reported, sanitized):
+Selected command output:
 
 ```text
 NginxProxy semantic equivalence: PASS
@@ -31,4 +31,4 @@ DECLARATIVE ADOPTION & IDEMPOTENCY: PASS
 
 ## Reproduction and limitations
 
-See [Gateway bootstrap runbook](../runbooks/gateway-bootstrap.md) and [versioned configuration](../../infrastructure/gateway/). The experiments used the existing cluster and a direct, working NodePort path. Clean-cluster installation, every HAProxy backend, continuous availability, CNI recovery and production HA were not tested. No automated infrastructure reconciliation or tested disaster recovery is claimed. The external entry point is managed separately.
+[Runbook](../runbooks/gateway-bootstrap.md) · [Configuration](../../infrastructure/gateway/). Tests used a direct NodePort path on the existing cluster. Clean installation, HAProxy backend failover and continuous availability were not measured.

@@ -4,7 +4,7 @@
 
 Argo CD v3.5.6; the application started Synced / Healthy. The default AppProject allowed all sources, destinations and cluster resource kinds; it had no applications. The controller had broad cluster-wide access, and the server could read Secrets and modify Deployments outside its intended application-management scope.
 
-The operator locked the default project, disabled anonymous access and UI exec, retained administrative login, and configured the limited `payment-observer` role. The local cluster registration was constrained to `payment-demo` with `clusterResources: false` and no static token. Namespace Roles and RoleBindings replaced the broad controller and server ClusterRoleBindings. RBAC-aware resource discovery was set to `strict`; the Application Controller was restarted to rebuild its cache. Fresh reconciliation and payment endpoint checks passed.
+Changes: locked default AppProject, disabled anonymous access and UI exec, retained admin login, and added `payment-observer`. The local cluster registration was constrained to `payment-demo` with `clusterResources: false` and no static token. Namespace Roles and RoleBindings replaced the broad controller and server ClusterRoleBindings. RBAC-aware resource discovery was set to `strict`; the Application Controller was restarted to rebuild its cache. Fresh reconciliation and payment endpoint checks passed.
 
 Configuration: [platform manifests](../../infrastructure/argocd/) and [runbook](../runbooks/argocd-hardening.md).
 
@@ -20,14 +20,14 @@ Configuration: [platform manifests](../../infrastructure/argocd/) and [runbook](
 | Server: get Secrets in kube-system | Allow | Deny |
 | Server: get application Pod logs | Not measured | Allow |
 
-The full post-change authorization matrix passed. Controller cache rebuild, fresh reconciliation, rollout status and the payment smoke test passed.
+All post-change authorization checks passed. Controller restart rebuilt the cache; fresh reconciliation, rollout and HTTP probe succeeded.
 
 ## AppProject and authenticated user authorization
 
 - Manual Deployment replica drift (2 to 1) was corrected by automated self-healing in **26 seconds observed**; rollout succeeded.
 - Temporary Applications referencing a disallowed repository, an unauthorized destination or the locked default project received `InvalidSpecError`. All temporary Applications were removed.
-- A real authenticated `payment-observer` session could read the payment Application and project. All 14 `account can-i` checks matched expectations: 2 allowed and 12 denied. Denials included sync, update, delete, override, logs, exec, and cluster/repository management.
-- An actual request to read the default project returned gRPC `PermissionDenied`.
+- An authenticated `payment-observer` session could read the payment Application and project. All 14 `account can-i` checks matched expectations: 2 allowed and 12 denied. Denials included sync, update, delete, override, logs, exec, and cluster/repository management.
+- A request to read the default project returned gRPC `PermissionDenied`.
 
 ## Repository Server failure and recovery
 
@@ -46,4 +46,4 @@ Hypothesis: existing payment traffic remains functional when manifest generation
 
 ## Limitations
 
-Probe samples do not establish uninterrupted availability between requests. The measured timings are single lab observations, not SLA/RTO guarantees. This is component recovery, not full disaster recovery. AppProject resource-kind rejection was not separately induced. The tests do not establish total isolation of Argo CD, and no clean-cluster reconstruction was performed. Runtime HPA remains deferred.
+The timings are single-run measurements; HTTP probes are discrete samples. Coverage excludes full disaster recovery, clean-cluster reconstruction, AppProject resource-kind rejection and isolation of other Argo CD components. Runtime HPA was not tested.
